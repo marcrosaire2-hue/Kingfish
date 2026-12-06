@@ -1,5 +1,7 @@
 /**
- * Planning Gbégamey — organisation définitive.
+ * Comptes Gbégamey — simple registre de comptes, sans contrôle d'horaire.
+ *
+ * Ancien planning (information) :
  *
  * - 1 équipe nuit (00h–08h), seule autorisée la nuit ; mardi 00h–08h fermé
  * - 7 équipes matin (08h–16h) avec rotation croisée
@@ -9,29 +11,18 @@
  * Actif à partir du 2026-09-01.
  */
 import type { UserShift } from "@/lib/auth-types";
-import {
-  EQUIPE_GRACE_MINUTES,
-  isSoirGraceAfterMidnight,
-  isWithinEquipePeriodeStrict,
-  isWithinEquipePeriodeWithGrace,
-  minutesInBusinessTz,
-} from "@/lib/equipe-horaire-marge";
-import { planningRestrictionsActives } from "@/lib/planning-restrictions";
-import { previousIsoDate, todayIsoDate } from "@/lib/zogbo-calc";
 
 export const GBEGAMEY_PLANNING_START_ISO = "2026-09-01";
 
-const JOUR_SLUGS = [
-  "dimanche",
-  "lundi",
-  "mardi",
-  "mercredi",
-  "jeudi",
-  "vendredi",
-  "samedi",
-] as const;
 
-export type GbegameyJourSlug = (typeof JOUR_SLUGS)[number];
+export type GbegameyJourSlug =
+  | "dimanche"
+  | "lundi"
+  | "mardi"
+  | "mercredi"
+  | "jeudi"
+  | "vendredi"
+  | "samedi";
 export type GbegameyPeriode = "nuit" | "matin" | "soir";
 
 export type GbegameyPlanningCompte = {
@@ -200,79 +191,4 @@ export function findGbegameyPlanningCompte(
 ): GbegameyPlanningCompte | null {
   if (!username?.trim()) return null;
   return BY_USERNAME.get(username.trim().toLowerCase()) ?? null;
-}
-
-export function jourSlugFromIsoDate(isoDate: string): GbegameyJourSlug {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y!, m! - 1, d!, 12));
-  return JOUR_SLUGS[dt.getUTCDay()]!;
-}
-
-export function isWithinGbegameyPeriode(
-  periode: GbegameyPeriode,
-  now = new Date(),
-): boolean {
-  return isWithinEquipePeriodeWithGrace(periode, now);
-}
-
-export function isGbegameyPlanningActive(
-  serviceDate: string,
-  startIso = GBEGAMEY_PLANNING_START_ISO,
-): boolean {
-  return serviceDate >= startIso;
-}
-
-export function isGbegameyNuitMardiFerme(serviceDate: string): boolean {
-  return jourSlugFromIsoDate(serviceDate) === "mardi";
-}
-
-export function assertGbegameyPlanningSale(input: {
-  username: string;
-  serviceDate: string;
-  now?: Date;
-}): void {
-  if (!planningRestrictionsActives()) return;
-  const compte = findGbegameyPlanningCompte(input.username);
-  if (!compte) return;
-  if (!isGbegameyPlanningActive(input.serviceDate)) return;
-
-  const now = input.now ?? new Date();
-  let jourDate = input.serviceDate;
-  if (compte.periode === "soir" && isSoirGraceAfterMidnight(now)) {
-    jourDate = previousIsoDate(input.serviceDate) ?? input.serviceDate;
-  }
-  const jour = jourSlugFromIsoDate(jourDate);
-
-  if (compte.periode === "nuit" && jour === "mardi") {
-    throw new Error(
-      "Vente refusée : Gbégamey est fermé le mardi de 00h00 à 08h00.",
-    );
-  }
-
-  // 00h–08h strict (hors marge soir 00h–00h15) : seule l’équipe nuit.
-  const m = minutesInBusinessTz(now);
-  const exclusiveNuit =
-    m >= EQUIPE_GRACE_MINUTES && isWithinEquipePeriodeStrict("nuit", now);
-  if (exclusiveNuit && compte.periode !== "nuit") {
-    throw new Error(
-      "Vente refusée : de 00h00 à 08h00, seule l’Équipe Nuit peut enregistrer des ventes.",
-    );
-  }
-
-  if (!compte.joursAutorises.includes(jour)) {
-    const jours = compte.joursAutorises.join(", ");
-    throw new Error(
-      `Vente refusée : ${compte.name} n’est pas de service le ${jour} (jours : ${jours}).`,
-    );
-  }
-
-  if (!isWithinGbegameyPeriode(compte.periode, now)) {
-    throw new Error(
-      `Vente refusée : hors créneau ${compte.periode} (${compte.horaire}, marge +${EQUIPE_GRACE_MINUTES} min). Connectez le compte de la période en cours.`,
-    );
-  }
-}
-
-export function currentServiceDate(now = new Date()): string {
-  return todayIsoDate(now);
 }

@@ -30,9 +30,6 @@ import {
   listSellableQrProductIds,
   restorePlatUnitAfterSaleCancel,
 } from "@/lib/stock-unit-repo";
-import { assertGbegameyPlanningSale } from "@/lib/gbegamey-planning-comptes";
-import { assertGbegameyEmployeeVentePlanning } from "@/lib/gbegamey-employee-planning";
-import { assertZogboPlanningSale } from "@/lib/zogbo-planning-comptes";
 import { todayIsoDate } from "@/lib/zogbo-calc";
 import type {
   PosTicket,
@@ -239,16 +236,6 @@ export async function validatePosTicket(input: {
   // Enregistrer une vente à une date passée : admin uniquement.
   const manager = canManagePastVentesSales(input.user.role);
   const isBackdate = manager && Boolean(input.date) && input.date < today;
-  const serviceDate = isBackdate && input.date ? input.date : today;
-  assertZogboPlanningSale({
-    username: input.user.username,
-    serviceDate,
-  });
-  assertGbegameyPlanningSale({
-    username: input.user.username,
-    serviceDate,
-  });
-  assertGbegameyEmployeeVentePlanning({ username: input.user.username });
 
   // Vente rejouée après une coupure : si elle a déjà abouti, on renvoie le
   // ticket existant au lieu d'en créer un second. La déduplication se fait
