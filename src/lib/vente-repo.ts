@@ -20,9 +20,6 @@ import { getGbegameyDayPayload, saveGbegameyDay } from "@/lib/gbegamey-repo";
 import { adjustImmobilisationQty } from "@/lib/immobilisations-repo";
 import { computeZogboLine, shiftIsoDate } from "@/lib/zogbo-calc";
 import { isLegalAccompanimentPrice } from "@/lib/catalog-zogbo";
-import { assertGbegameyPlanningSale } from "@/lib/gbegamey-planning-comptes";
-import { assertGbegameyEmployeeVentePlanning } from "@/lib/gbegamey-employee-planning";
-import { assertZogboPlanningSale } from "@/lib/zogbo-planning-comptes";
 import { getZogboDayPayload, saveZogboDay } from "@/lib/zogbo-repo";
 import { boissonsScope, withStockCarry } from "@/lib/stock-carry";
 import { COLLECTION_BOISSONS } from "@/lib/site-collections";
@@ -1335,18 +1332,6 @@ export async function recordVente(input: {
       kind: input.kind,
       productId: input.productId,
     });
-  }
-
-  if (input.actor?.username) {
-    assertZogboPlanningSale({
-      username: input.actor.username,
-      serviceDate: input.date,
-    });
-    assertGbegameyPlanningSale({
-      username: input.actor.username,
-      serviceDate: input.date,
-    });
-    assertGbegameyEmployeeVentePlanning({ username: input.actor.username });
   }
 
   // Vente direction : indépendante du stock, donc aussi du jour clôturé.

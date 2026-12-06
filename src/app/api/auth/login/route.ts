@@ -16,11 +16,9 @@ import {
   clientIpFrom,
   registerFailedLogin,
 } from "@/lib/login-throttle";
-import { getPlanningAccountBlockReason } from "@/lib/equipe-planning-access";
 import {
   recordLoginFailure,
   recordLoginSuccess,
-  recordRefuseHoraire,
 } from "@/lib/connexions-repo";
 import { logActivity } from "@/lib/log-activity";
 
@@ -80,37 +78,6 @@ export async function POST(request: Request) {
             : undefined,
         },
       );
-    }
-
-    const horaireBlock = getPlanningAccountBlockReason(user.username);
-    if (horaireBlock) {
-      await recordRefuseHoraire({
-        user: {
-          id: user.id,
-          username: user.username,
-          name: user.name,
-          role: user.role,
-          site: user.site,
-          shift: user.shift,
-        },
-        detail: horaireBlock,
-        ip,
-      });
-      await logActivity({
-        user: {
-          id: user.id,
-          username: user.username,
-          name: user.name,
-          role: user.role,
-          site: user.site,
-          shift: user.shift,
-        },
-        kind: "connexion",
-        title: "Connexion refusée (hors créneau)",
-        detail: horaireBlock,
-        site: user.site === "tous" ? "tous" : user.site,
-      });
-      return NextResponse.json({ error: horaireBlock }, { status: 403 });
     }
 
     await clearLoginAttempts(body.username, ip);
